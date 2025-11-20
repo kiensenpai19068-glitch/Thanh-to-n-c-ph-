@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tính tiền cho anh Nhựt</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f5f5f5;
+    margin: 0;
+    padding: 20px;
+    min-height: 100vh;
+    padding-bottom: 120px;
+}
+
+h2 {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+#container {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    max-width: 700px;
+    margin: 0 auto;
+}
+
+.item-box {
+    background-color: white;
+    border-radius: 6px;
+    padding: 10px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: transform 0.1s;
+}
+
+.item-box.selected {
+    border: 2px solid #007bff;
+    transform: scale(1.05);
+}
+
+.size-row {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 5px;
+}
+
+.size-label {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.size-label.selected {
+    background-color: #007bff;
+    color: white;
+}
+
+.fixed-bottom {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    width: 90%;
+    max-width: 500px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 1000;
+    background-color: rgba(245,245,245,0.95);
+    padding: 10px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.2);
+}
+
+.adjust-buttons, .action-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+.adjust-buttons button, .action-buttons button {
+    flex: 1;
+    font-size: 18px;
+    padding: 10px 0;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    color: white;
+}
+
+.plus-btn { background-color: #28a745; }
+.minus-btn { background-color: #dc3545; }
+.calc-btn { background-color: #007bff; }
+.reset-all-btn { background-color: #ff4d4d; }
+
+#invoiceModal {
+    display: none;
+    position: fixed;
+    top:0; left:0;
+    width:100%; height:100%;
+    background: rgba(0,0,0,0.5);
+    justify-content: center;
+    align-items: center;
+    z-index: 2000;
+}
+
+#invoiceContent {
+    background: #fff;
+    border-radius: 6px;
+    padding: 20px;
+    max-width: 400px;
+    width: 90%;
+    max-height: 80%;
+    overflow-y: auto;
+    text-align: center;
+    position: relative;
+}
+
+#invoiceContent h3 { margin: 0 0 10px 0; }
+#invoiceContent ul { list-style: none; padding-left:0; margin: 0 0 10px 0; }
+#invoiceContent li { margin-bottom: 5px; }
+
+#totalInvoice {
+    text-align: center;
+    font-weight: bold;
+    font-size: 18px;
+    margin-top: 10px;
+}
+
+.close-btn {
+    position: absolute;
+    top:10px; right:10px;
+    background: #dc3545;
+    border: none;
+    color:white;
+    font-size:18px;
+    padding:5px 10px;
+    border-radius:4px;
+    cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<h2>Tính toán hóa đơn cà phê cho anh Nhựt</h2>
+<div id="container"></div>
+
+<div class="fixed-bottom">
+    <div class="adjust-buttons">
+        <button class="plus-btn" onclick="adjustCount('plus')">+</button>
+        <button class="minus-btn" onclick="adjustCount('minus')">-</button>
+    </div>
+    <div class="action-buttons">
+        <button class="calc-btn" onclick="tinhTong()">Thanh toán tất cả</button>
+        <button class="reset-all-btn" onclick="resetAll()">Reset tất cả</button>
+    </div>
+</div>
+
+<div id="invoiceModal">
+    <div id="invoiceContent">
+        <button class="close-btn" onclick="closeInvoice()">X</button>
+        <h3>Hóa đơn đã mua</h3>
+        <ul id="invoiceList"></ul>
+        <div id="totalInvoice"></div>
+    </div>
+</div>
+
+<script>
+const menu = [
+    {name:'Cà phê muối', size:{M:15,L:20}},
+    {name:'Cà phê sữa', size:{M:13,L:20}},
+    {name:'Cà phê đen đá', size:{M:12,L:20}},
+    {name:'Bạc xỉu', size:{M:15,L:20}},
+    {name:'Cà phê sữa dừa', size:{M:18,L:22}},
+    {name:'Sữa tươi Cà phê', size:{L:20}},
+    {name:'Cà phê Sữa gấu', size:{L:25}},
+    {name:'Sữa tươi cà phê sương sáo', size:{L:20}},
+    {name:'Ca cao Sữa đá', size:{M:15,L:20}},
+    {name:'Ca cao muối', size:{M:15,L:20}},
+    {name:'Ca cao Sữa gấu', size:{L:25}},
+    {name:'Matcha Latte', size:{L:22}},
+    {name:'Matcha Sữa gấu', size:{L:25}},
+    {name:'Milo Sữa gấu', size:{L:25}},
+    {name:'Matcha Sữa chuối', size:{L:25}},
+    {name:'Matcha Ca cao', size:{L:25}},
+    {name:'Milo sữa', size:{M:15,L:20}}
+];
+
+let lists = [menu.map(()=>({M:0,L:0}))];
+let selectedBox = {listIndex:0,itemIndex:null,size:null};
+
+// Tạo menu 2 cột
+const container = document.getElementById('container');
+menu.forEach((item,i)=>{
+    const box = document.createElement('div');
+    box.className='item-box';
+    box.id=`box0_${i}`;
+    box.addEventListener('click',(e)=> e.stopPropagation());
+    let html=`<h3>${item.name}</h3><div class="size-row">`;
+    if(item.size.M) html += `<div class="size-label" id="label0_${i}_M">Nhỏ: ${item.size.M}k<div id="count0_${i}_M">0</div></div>`;
+    if(item.size.L) html += `<div class="size-label" id="label0_${i}_L">Lớn: ${item.size.L}k<div id="count0_${i}_L">0</div></div>`;
+    html += `</div>`;
+    box.innerHTML=html;
+    container.appendChild(box);
+
+    // Sự kiện chọn size
+    if(item.size.M){
+        const labelM = document.getElementById(`label0_${i}_M`);
+        labelM.addEventListener('click',(e)=>{
+            e.stopPropagation();
+            selectBox(0,i);
+            selectSize('M');
+        });
+    }
+    if(item.size.L){
+        const labelL = document.getElementById(`label0_${i}_L`);
+        labelL.addEventListener('click',(e)=>{
+            e.stopPropagation();
+            selectBox(0,i);
+            selectSize('L');
+        });
+    }
+});
+
+function selectBox(listIndex,itemIndex){
+    // Bỏ highlight tất cả size
+    menu.forEach((item,i)=>{
+        if(item.size.M) document.getElementById(`label0_${i}_M`).classList.remove('selected');
+        if(item.size.L) document.getElementById(`label0_${i}_L`).classList.remove('selected');
+    });
+
+    document.querySelectorAll('.item-box').forEach(b=>b.classList.remove('selected'));
+    const box=document.getElementById(`box${listIndex}_${itemIndex}`);
+    box.classList.add('selected');
+    selectedBox.listIndex=listIndex;
+    selectedBox.itemIndex=itemIndex;
+
+    // Giữ size nếu món mới có size đó
+    const item = menu[itemIndex];
+    if(selectedBox.size && item.size[selectedBox.size]){
+        selectSize(selectedBox.size);
+    } else {
+        selectedBox.size = null;
+    }
+}
+
+function selectSize(size){
+    selectedBox.size=size;
+    const {listIndex,itemIndex}=selectedBox;
+    if(listIndex===null || itemIndex===null) return;
+    const item=menu[itemIndex];
+    if(item.size.M) document.getElementById(`label${listIndex}_${itemIndex}_M`).classList.toggle('selected',size==='M');
+    if(item.size.L) document.getElementById(`label${listIndex}_${itemIndex}_L`).classList.toggle('selected',size==='L');
+}
+
+function adjustCount(action){
+    const {listIndex,itemIndex,size}=selectedBox;
+    if(listIndex===null || itemIndex===null || !size) return;
+    if(action==='plus') lists[listIndex][itemIndex][size]++;
+    else if(action==='minus' && lists[listIndex][itemIndex][size]>0) lists[listIndex][itemIndex][size]--;
+    document.getElementById(`count${listIndex}_${itemIndex}_${size}`).textContent=lists[listIndex][itemIndex][size];
+}
+
+function tinhTong(){
+    let sum = 0;
+    const invoice = [];
+    lists.forEach(list => {
+        list.forEach((item, i) => {
+            if(item.M && item.M > 0){
+                const price = item.M * menu[i].size.M;
+                sum += price;
+                invoice.push(`${menu[i].name} Nhỏ: ${price}k (${item.M})`);
+            }
+            if(item.L && item.L > 0){
+                const price = item.L * menu[i].size.L;
+                sum += price;
+                invoice.push(`${menu[i].name} Lớn: ${price}k (${item.L})`);
+            }
+        });
+    });
+
+    if(invoice.length === 0) return; // Không có món thì không hiển thị
+
+    const ul = document.getElementById('invoiceList');
+    ul.innerHTML = invoice.map(i => `<li>${i}</li>`).join('');
+    document.getElementById('totalInvoice').textContent = 'Tổng Tiền: ' + sum + ' Nghìn Đồng';
+
+    // Hiển thị modal
+    const modal = document.getElementById('invoiceModal');
+    modal.style.display = 'flex';
+}
+
+
+
+function closeInvoice(){ document.getElementById('invoiceModal').style.display='none'; }
+
+function resetAll(){
+    lists=[menu.map(()=>({M:0,L:0}))];
+    menu.forEach((item,i)=>{
+        if(document.getElementById(`count0_${i}_M`)) document.getElementById(`count0_${i}_M`).textContent=0;
+        if(document.getElementById(`count0_${i}_L`)) document.getElementById(`count0_${i}_L`).textContent=0;
+        if(document.getElementById(`label0_${i}_M`)) document.getElementById(`label0_${i}_M`).classList.remove('selected');
+        if(document.getElementById(`label0_${i}_L`)) document.getElementById(`label0_${i}_L`).classList.remove('selected');
+    });
+    selectedBox={listIndex:0,itemIndex:null,size:null};
+    closeInvoice();
+}
+
+// Click khoảng trống bỏ chọn
+document.addEventListener('click',function(e){
+    if(!e.target.closest('.item-box') && !e.target.closest('.fixed-bottom')){
+        document.querySelectorAll('.item-box').forEach(b=>b.classList.remove('selected'));
+        selectedBox={listIndex:0,itemIndex:null,size:null};
+        menu.forEach((item,i)=>{
+            if(document.getElementById(`label0_${i}_M`)) document.getElementById(`label0_${i}_M`).classList.remove('selected');
+            if(document.getElementById(`label0_${i}_L`)) document.getElementById(`label0_${i}_L`).classList.remove('selected');
+        });
+    }
+});
+</script>
+
+</body>
+</html>
